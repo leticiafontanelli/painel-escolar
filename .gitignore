@@ -1,0 +1,5 @@
+.streamlit/secrets.toml
+dados/*
+modelos/*
+__pycache__/
+.venv/.idea/
