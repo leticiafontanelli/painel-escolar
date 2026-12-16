@@ -208,7 +208,7 @@ def pagina_consulta() -> None:
     st.title("Consulta")
     c1, c2 = st.columns([3, 2])
     busca = c1.text_input("Buscar", placeholder="nome, CPF, aluno, colégio ou bairro")
-    motorista = c2.radio("Motorista", ["Todos", *config.MODELOS], horizontal=True, key="filtro_motorista")
+    motorista = c2.radio("Motorista", ["Todos", *config.MOTORISTAS], horizontal=True, key="filtro_motorista")
     regs = db.listar(busca, None if motorista == "Todos" else motorista)
     regs.sort(key=lambda r: r["aluno1_nome"])
     st.caption(f"{len(regs)} contrato(s).")
