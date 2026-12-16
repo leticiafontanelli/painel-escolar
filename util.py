@@ -75,6 +75,11 @@ def formatar_valor(centavos: int) -> str:
     return f"{reais:,}".replace(",", ".") + f",{cent:02d}"
 
 
+def valor_unica(parcela_centavos: int, n_parcelas: int, desconto_pct: int = 5) -> int:
+    """Parcela unica = valor anual (parcela x n) com desconto, arredondada ao centavo."""
+    return (int(parcela_centavos) * int(n_parcelas) * (100 - desconto_pct) + 50) // 100
+
+
 def somente_digitos(s: str) -> str:
     return re.sub(r"\D", "", s or "")
 
@@ -135,16 +140,17 @@ def normalizar(raw: dict):
     erros, avisos = [], []
     d = {k: _limpa(raw.get(k)) for k in (
         "modelo", "contratante_nome", "contratante_cpf", "endereco", "bairro",
-        "fone", "celular", "obs", "ano_letivo", "aluno1_nome", "aluno2_nome",
+        "cidade", "local_embarque", "fone", "celular", "obs", "ano_letivo", "aluno1_nome", "aluno2_nome",
         "colegio", "turno", "serie")}
 
     obrig = {"contratante_nome": "nome do responsável", "contratante_cpf": "CPF",
-             "endereco": "endereço", "bairro": "bairro", "ano_letivo": "ano letivo",
+             "endereco": "endereço", "bairro": "bairro", "cidade": "cidade",
+             "ano_letivo": "ano letivo",
              "aluno1_nome": "nome do aluno 1", "colegio": "colégio",
              "turno": "turno", "serie": "série"}
     for k, rot in obrig.items():
         if not d[k]:
-            erros.append(f"Preencha o {rot}.")
+            erros.append(f"Preencha {'a' if rot in ('cidade', 'série') else 'o'} {rot}.")
 
     if d["contratante_cpf"]:
         if len(somente_digitos(d["contratante_cpf"])) != 11:
@@ -172,9 +178,11 @@ def normalizar(raw: dict):
 
     plano = raw.get("plano")
     d["plano"] = PLANO_UNICO if plano == PLANO_UNICO else PLANO_PARCELADO
+    # valor_centavos e sempre o valor de CADA parcela mensal; a parcela unica
+    # (valor anual com desconto) e calculada a partir dele
     centavos = int(round(float(raw.get("valor") or 0) * 100))
     if centavos <= 0:
-        erros.append("Informe o valor.")
+        erros.append("Informe o valor da parcela.")
     elif centavos >= 100_000_000:
         erros.append("Valor acima do suportado (R$ 999.999,99).")
     d["valor_centavos"] = centavos
@@ -182,14 +190,20 @@ def normalizar(raw: dict):
         d["n_parcelas"] = int(raw.get("n_parcelas") or 0)
     except (TypeError, ValueError):
         d["n_parcelas"] = 0
-    if d["plano"] == PLANO_PARCELADO and d["n_parcelas"] < 1:
-        erros.append("Informe o número de parcelas.")
+    if not 1 <= d["n_parcelas"] <= 36:
+        erros.append("Informe o número de parcelas (de 1 a 36).")
     try:
         d["vencimento_dia"] = int(raw.get("vencimento_dia") or 0)
     except (TypeError, ValueError):
         d["vencimento_dia"] = 0
     if not 1 <= d["vencimento_dia"] <= 31:
         erros.append("O dia de vencimento deve estar entre 1 e 31.")
+
+    ate = _limpa(raw.get("unica_ate")) if d["plano"] == PLANO_UNICO else ""
+    dt_ate = parse_data_br(ate) if ate else None
+    if ate and not dt_ate:
+        erros.append("Parcela única até: use dd/mm/aaaa ou deixe em branco.")
+    d["unica_ate"] = dt_ate.isoformat() if dt_ate else ""
 
     ds = raw.get("data_assinatura")
     if isinstance(ds, datetime):

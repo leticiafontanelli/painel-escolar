@@ -2,30 +2,24 @@
 
 Onde ficam os dados:
   - com DATABASE_URL (variavel de ambiente) ou [banco] url em .streamlit/secrets.toml:
-    Postgres (Neon). Contratos, pagamentos e os PDFs modelo ficam no banco.
+    Postgres (Neon). Contratos, pagamentos e dados dos motoristas ficam no banco.
   - sem isso: SQLite local em dados/contratos.db (uso no proprio computador).
-Os PDFs modelo sao enviados pela pagina "Modelos" do painel (ou por
-`python criar_banco.py --modelos`). A pasta modelos/ so serve de origem para esse
-envio e de reserva no uso local; nao precisa existir no servidor.
+O texto do contrato fica em contrato_modelo.txt; o PDF e gerado a partir dele.
 """
 import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-PASTA_MODELOS = BASE_DIR / "modelos"
 # Em hospedagem, aponte DADOS_DIR para um disco persistente (senao os dados somem a cada reinicio)
 PASTA_DADOS = Path(os.environ.get("DADOS_DIR", BASE_DIR / "dados"))
 DB_PATH = PASTA_DADOS / "contratos.db"
 XLSX_PATH = PASTA_DADOS / "contratos.xlsx"
 
-# Motoristas (contratados). Cada um tem seu PDF modelo, com nome e CNPJ ja escritos.
+# Motoristas (contratados). Nome, CNPJ, telefone e PIX de cada um sao cadastrados
+# na pagina "Motoristas" do painel e entram no contrato como variaveis.
 MOTORISTAS = ("Celia", "Nei")
-# Arquivos locais usados so para o primeiro envio dos modelos ao banco (e como reserva)
-MODELOS_LOCAIS = {
-    "Celia": PASTA_MODELOS / "contrato_celia.pdf",
-    "Nei": PASTA_MODELOS / "contrato_nei.pdf",
-}
-MODELO_TAMANHO_MAX = 5 * 1024 * 1024   # bytes; um contrato de 2 paginas tem ~100 KB
+MODELO_TEXTO = BASE_DIR / "contrato_modelo.txt"
+CIDADE_PADRAO = "Colombo"      # sugestao no campo Cidade do formulario
 
 
 def database_url() -> str:
@@ -39,26 +33,23 @@ def database_url() -> str:
             url = ""
     return url
 
-# ---- aparencia do texto escrito sobre o modelo ----
-FONTE_NOME = "Helvetica"      # fonte padrao do PDF, sem dependencias
-FONTE_TTF = None              # opcional: caminho de um .ttf (ex.: Carlito-Regular.ttf)
+# ---- aparencia do PDF ----
+FONTE_NOME = "Helvetica"       # fontes embutidas do reportlab: nao precisam de instalacao
+FONTE_NEGRITO = "Helvetica-Bold"
 FONTE_TAMANHO = 10.0
-FONTE_MINIMA = 6.5            # o texto encolhe ate aqui para caber no espaco
-COR_TEXTO = (0.07, 0.16, 0.33)
-
-# ---- posicionamento (em pontos; 1 pt = 1/72 pol) ----
-MARGEM_DIREITA = 56.7         # x maximo para campos sem rotulo logo a direita
-FOLGA_X = 4.0                 # distancia entre o rotulo e o inicio do texto
-DESLOC_Y = 0.8                # sobe o texto em relacao a linha base do rotulo
-MARCA_DX = 0.0                # ajuste horizontal do "X" dentro da caixa de selecao
+ENTRELINHA = 13.0
+COR_TEXTO = (0.12, 0.14, 0.19)  # mesmo tom do modelo em Word (1e2330)
+MARGENS_MM = {"esq": 22, "dir": 22, "topo": 16, "base": 20}
 
 # Campos escritos em maiusculas no PDF (o banco guarda como foi digitado)
 MAIUSCULAS_NO_PDF = (
-    "contratante_nome", "endereco", "bairro", "aluno1_nome", "aluno2_nome",
-    "colegio", "turno", "serie", "obs",
+    "contratante_nome", "endereco", "bairro", "cidade", "local_embarque",
+    "aluno1_nome", "aluno2_nome", "colegio", "turno", "serie", "obs",
+    "contratado_nome", "pix_titular",
 )
 
-DESCONTO_PARCELA_UNICA = "5%"  # apenas informativo; o texto vem do modelo
+# Desconto da parcela unica sobre o valor anual (o texto do contrato diz 5%)
+DESCONTO_UNICA_PERCENTUAL = 5
 
 # Colunas da tabela de contratos: (nome, tipo SQL). Fonte unica de verdade.
 CAMPOS = [
@@ -67,6 +58,8 @@ CAMPOS = [
     ("contratante_cpf", "TEXT"),
     ("endereco", "TEXT"),
     ("bairro", "TEXT"),
+    ("cidade", "TEXT"),
+    ("local_embarque", "TEXT"),
     ("fone", "TEXT"),
     ("celular", "TEXT"),
     ("obs", "TEXT"),
@@ -82,13 +75,15 @@ CAMPOS = [
     ("n_parcelas", "INTEGER"),
     ("valor_centavos", "INTEGER"),
     ("vencimento_dia", "INTEGER"),
+    ("unica_ate", "TEXT"),
     ("data_assinatura", "TEXT"),
 ]
 
 ROTULOS = {
     "id": "ID", "criado_em": "Criado em", "atualizado_em": "Atualizado em",
     "modelo": "Motorista", "contratante_nome": "Responsável",
-    "contratante_cpf": "CPF", "endereco": "Endereço", "bairro": "Bairro",
+    "contratante_cpf": "CPF", "endereco": "Endereço", "bairro": "Bairro", "cidade": "Cidade",
+    "local_embarque": "Local de embarque", "unica_ate": "Parcela única até",
     "fone": "Fones", "celular": "Celular", "obs": "Observação",
     "ano_letivo": "Ano letivo", "aluno1_nome": "Aluno 1",
     "aluno1_nasc": "Nascimento aluno 1", "aluno2_nome": "Aluno 2",

@@ -6,7 +6,7 @@ Antes, crie um usuario: python criar_usuario.py NOME (instrucoes em auth.py).
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 
 import streamlit as st
 
@@ -14,9 +14,9 @@ import auth
 import config
 import db
 import pagamentos
-import pdf_fill
+import contrato_pdf
 from util import (MESES_NOMES, PLANO_PARCELADO, PLANO_UNICO, ano_letivo_padrao,
-                  data_br, formatar_valor, normalizar, slug)
+                  data_br, formatar_valor, normalizar, slug, valor_unica)
 
 st.set_page_config(page_title="Contratos de transporte escolar", layout="wide")
 try:
@@ -27,15 +27,16 @@ except Exception:  # sem detalhes na tela: ainda nao ha login
 USUARIO = auth.exigir_login()  # nada abaixo roda sem login
 
 CHAVES = ["modelo", "contratante_nome", "contratante_cpf", "endereco", "bairro",
-          "fone", "celular", "obs", "ano_letivo", "aluno1_nome", "aluno1_nasc",
+          "cidade", "local_embarque", "fone", "celular", "obs", "ano_letivo", "aluno1_nome", "aluno1_nasc",
           "aluno2_nome", "aluno2_nasc", "colegio", "turno", "serie", "plano",
-          "n_parcelas", "valor", "vencimento_dia", "data_assinatura"]
+          "n_parcelas", "valor", "vencimento_dia", "unica_ate", "data_assinatura"]
 
 
 def padroes() -> dict:
     return {
         "modelo": config.MOTORISTAS[0], "contratante_nome": "", "contratante_cpf": "",
-        "endereco": "", "bairro": "", "fone": "", "celular": "", "obs": "",
+        "endereco": "", "bairro": "", "cidade": config.CIDADE_PADRAO, "local_embarque": "",
+        "unica_ate": "", "fone": "", "celular": "", "obs": "",
         "ano_letivo": str(ano_letivo_padrao()), "aluno1_nome": "", "aluno1_nasc": "",
         "aluno2_nome": "", "aluno2_nasc": "", "colegio": "", "turno": "", "serie": "",
         "plano": PLANO_PARCELADO, "n_parcelas": 12, "valor": 0.0, "vencimento_dia": 5,
@@ -48,7 +49,6 @@ def inicializar_estado() -> None:
         st.session_state.setdefault(k, v)
     st.session_state.setdefault("pagina", "Novo contrato")
     st.session_state.setdefault("editando_id", None)
-    st.session_state.setdefault("modelo_up_n", 0)
 
 
 def limpar() -> None:
@@ -63,8 +63,8 @@ def carregar_para_edicao(id_: int) -> None:
     if not r:
         return
     ss = st.session_state
-    for k in ("contratante_nome", "contratante_cpf", "endereco", "bairro", "fone",
-              "celular", "obs", "ano_letivo", "aluno1_nome", "aluno2_nome",
+    for k in ("contratante_nome", "contratante_cpf", "endereco", "bairro", "cidade", "local_embarque",
+              "fone", "celular", "obs", "ano_letivo", "aluno1_nome", "aluno2_nome",
               "colegio", "turno", "serie"):
         ss[k] = r.get(k) or ""
     ss["modelo"] = r["modelo"] if r["modelo"] in config.MOTORISTAS else config.MOTORISTAS[0]
@@ -74,6 +74,8 @@ def carregar_para_edicao(id_: int) -> None:
     ss["n_parcelas"] = int(r["n_parcelas"] or 12)
     ss["valor"] = (r["valor_centavos"] or 0) / 100
     ss["vencimento_dia"] = int(r["vencimento_dia"] or 5)
+    ss["unica_ate"] = data_br(r.get("unica_ate"))
+    ss["cidade"] = r.get("cidade") or config.CIDADE_PADRAO
     try:
         ss["data_assinatura"] = date.fromisoformat(r["data_assinatura"])
     except (TypeError, ValueError):
@@ -108,16 +110,12 @@ def mostrar_pdf(res: dict) -> None:
     st.download_button("Baixar PDF", res["pdf"], file_name=res["nome"],
                        mime="application/pdf", type="primary", key=f"dl_{res['nome']}")
     with st.expander("Pré-visualizar", expanded=True):
-        for img in pdf_fill.paginas_como_imagens(res["pdf"]):
+        for img in contrato_pdf.paginas_como_imagens(res["pdf"]):
             st.image(img, width=700)
 
 
-def checar_modelo(modelo: str) -> None:
-    try:
-        pdf_fill.verificar_modelo(modelo)
-    except (FileNotFoundError, pdf_fill.ModeloIncompativel) as e:
-        st.error(str(e))
-        st.stop()
+def gerar_contrato(dados: dict) -> tuple[bytes, list[str]]:
+    return contrato_pdf.gerar(dados, db.obter_motorista(dados["modelo"]))
 
 
 # ------------------------------------------------------------------ páginas
@@ -126,15 +124,18 @@ def pagina_novo() -> None:
     estreito()
     st.title("Novo contrato" if not ss["editando_id"] else f"Editando contrato #{ss['editando_id']}")
     st.radio("Motorista", list(config.MOTORISTAS), key="modelo", horizontal=True,
-             help="Define qual PDF modelo é usado (nome e CNPJ já estão no modelo).")
-    checar_modelo(ss["modelo"])
+             help="Nome, CNPJ, telefone e PIX do motorista vêm do cadastro (página Motoristas).")
 
     st.subheader("Responsável")
     st.text_input("Nome do responsável", key="contratante_nome")
+    st.text_input("CPF", key="contratante_cpf")
+    st.text_input("Endereço (rua, número e complemento)", key="endereco",
+                  help="O contrato escreve “Rua” antes, a menos que você digite Av., Travessa etc.")
     c1, c2 = st.columns(2)
-    c1.text_input("CPF", key="contratante_cpf")
-    c2.text_input("Bairro", key="bairro")
-    st.text_input("Endereço (rua, número e complemento)", key="endereco")
+    c1.text_input("Bairro", key="bairro")
+    c2.text_input("Cidade", key="cidade")
+    st.text_input("Local de embarque (opcional)", key="local_embarque",
+                  help="Se ficar em branco, o contrato usa o endereço e o bairro acima.")
     c1, c2 = st.columns(2)
     c1.text_input("Fones", key="fone", help="Ex.: 41 98416-6597 (PAI)")
     c2.text_input("Celular", key="celular", help="Ex.: 41 99267-5899 (ADRIANO)")
@@ -158,15 +159,19 @@ def pagina_novo() -> None:
              format_func=lambda x: "Parcelado" if x == PLANO_PARCELADO else "Parcela única (5% de desconto)")
     unico = ss["plano"] == PLANO_UNICO
     c1, c2, c3 = st.columns(3)
-    c1.number_input("Número de parcelas", min_value=1, max_value=36, step=1,
-                    key="n_parcelas", disabled=unico)
-    c2.number_input("Valor da parcela única (R$)" if unico else "Valor da parcela (R$)",
-                    min_value=0.0, step=5.0, format="%.2f", key="valor")
+    c1.number_input("Número de parcelas", min_value=1, max_value=36, step=1, key="n_parcelas")
+    c2.number_input("Valor de cada parcela mensal (R$)", min_value=0.0, step=5.0,
+                    format="%.2f", key="valor")
     c3.number_input("Vencimento (dia do mês)", min_value=1, max_value=31, step=1,
                     key="vencimento_dia")
-    if not unico and ss["valor"] > 0:
-        total = round(ss["valor"] * 100) * int(ss["n_parcelas"])
-        st.caption(f"Total anual: R$ {formatar_valor(total)}")
+    parcela = round(ss["valor"] * 100)
+    if parcela > 0:
+        n = int(ss["n_parcelas"])
+        st.caption(f"Total anual: R$ {formatar_valor(parcela * n)} · parcela única com "
+                   f"{config.DESCONTO_UNICA_PERCENTUAL}% de desconto: "
+                   f"R$ {formatar_valor(valor_unica(parcela, n, config.DESCONTO_UNICA_PERCENTUAL))}")
+    if unico:
+        st.text_input("Parcela única paga até (opcional)", key="unica_ate", placeholder="dd/mm/aaaa")
     st.date_input("Data de assinatura", key="data_assinatura", format="DD/MM/YYYY")
 
     b1, b2, _ = st.columns([2, 2, 3])
@@ -179,8 +184,8 @@ def pagina_novo() -> None:
             st.error(e)
         if not erros:
             try:
-                pdf, av = pdf_fill.preencher(dados["modelo"], dados)
-            except (FileNotFoundError, pdf_fill.ModeloIncompativel) as e:
+                pdf, av = gerar_contrato(dados)
+            except contrato_pdf.ErroModelo as e:
                 st.error(str(e))
                 return
             if ss["editando_id"]:
@@ -233,10 +238,10 @@ def pagina_consulta() -> None:
     c1, c2, c3 = st.columns(3)
     if c1.button("Gerar PDF"):
         try:
-            pdf, av = pdf_fill.preencher(r["modelo"], r)
+            pdf, av = gerar_contrato(r)
             ss["pdf_consulta"] = {"nome": nome_arquivo(id_, r["contratante_nome"]), "pdf": pdf,
                                   "avisos": av, "id": id_}
-        except (FileNotFoundError, pdf_fill.ModeloIncompativel) as e:
+        except contrato_pdf.ErroModelo as e:
             st.error(str(e))
     c2.button("Editar", on_click=carregar_para_edicao, args=(id_,))
     with c3:
@@ -320,109 +325,67 @@ def pagina_pagamentos() -> None:
                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
-def pagina_teste() -> None:
-    estreito()
-    st.title("Teste de posicionamento")
-    st.caption("Preenche o modelo com dados fictícios e mostra as caixas de cada campo, "
-               "para conferir o alinhamento depois de alterar um PDF modelo.")
-    modelo = st.radio("Modelo", list(config.MOTORISTAS), horizontal=True, key="modelo_teste")
-    caixas = st.checkbox("Mostrar caixas dos campos", value=True)
-    plano = st.radio("Plano", [PLANO_PARCELADO, PLANO_UNICO], horizontal=True, key="plano_teste",
-                     format_func=lambda x: "Parcelado" if x == PLANO_PARCELADO else "Parcela única")
-    checar_modelo(modelo)
-    amostra = amostra_contrato(modelo, plano)
-    try:
-        pdf, av = pdf_fill.preencher(modelo, amostra, debug=caixas)
-    except (FileNotFoundError, pdf_fill.ModeloIncompativel) as e:
-        st.error(str(e))
-        return
-    mostrar_pdf({"pdf": pdf, "avisos": av, "nome": f"teste_{modelo}.pdf"})
-
-
 def amostra_contrato(modelo: str, plano: str) -> dict:
     return {
         "modelo": modelo, "contratante_nome": "Maria Aparecida de Souza Oliveira",
-        "contratante_cpf": "529.982.247-25",
-        "endereco": "Rua Pintor Ricardo Krieger, 100, Sobrado 106", "bairro": "Atuba",
-        "fone": "41 98416-6597 (PAI)", "celular": "41 99267-5899 (MÃE)", "obs": "Teste de posicionamento",
+        "contratante_cpf": "529.982.247-25", "endereco": "Pintor Ricardo Krieger, 100, Sobrado 106",
+        "bairro": "Atuba", "cidade": config.CIDADE_PADRAO, "fone": "41 98416-6597 (PAI)",
+        "celular": "41 99267-5899 (MÃE)", "obs": "Exemplo de observação.",
         "ano_letivo": str(ano_letivo_padrao()), "aluno1_nome": "João Pedro de Souza Oliveira",
         "aluno1_nasc": "2014-01-06", "aluno2_nome": "Ana Clara de Souza Oliveira",
-        "aluno2_nasc": "2016-05-30", "colegio": "Colégio Teste", "turno": "MANHÃ (VOLTA)",
-        "serie": "8º", "plano": plano, "n_parcelas": 12, "valor_centavos": 34500 if plano == PLANO_PARCELADO else 393300,
-        "vencimento_dia": 5, "data_assinatura": date.today().isoformat(),
+        "aluno2_nasc": "2016-05-30", "colegio": "Colégio Exemplo", "turno": "MANHÃ (VOLTA)",
+        "serie": "8º", "plano": plano, "n_parcelas": 12, "valor_centavos": 34500,
+        "vencimento_dia": 5, "unica_ate": date.today().isoformat(),
+        "data_assinatura": date.today().isoformat(),
     }
 
 
-def pagina_modelos() -> None:
+def pagina_motoristas() -> None:
     ss = st.session_state
     estreito()
-    st.title("Modelos de contrato")
-    st.caption("Cada motorista tem o seu PDF modelo, guardado no banco. Um arquivo novo é conferido "
-               "antes de salvar. Trocar o modelo não altera contratos nem pagamentos já cadastrados.")
-    msg = ss.pop("modelo_msg", None)
+    st.title("Motoristas")
+    st.caption("Estes dados entram no contrato no lugar do nome, CNPJ, telefone e PIX do CONTRATADO. "
+               "O texto do contrato fica no arquivo contrato_modelo.txt.")
+    msg = ss.pop("mot_msg", None)
     if msg:
         st.success(msg)
-    motorista = st.radio("Motorista", list(config.MOTORISTAS), horizontal=True, key="modelo_up")
-    versoes = db.versoes_modelo(motorista)
-    if versoes:
-        v = versoes[0]
-        st.info(f"Modelo atual: {v['arquivo_nome'] or 'sem nome'} · enviado em "
-                f"{datetime.fromisoformat(v['criado_em']).strftime('%d/%m/%Y %H:%M')} · "
-                f"{v['tamanho'] / 1024:.0f} KB")
-    else:
-        st.warning(f"Ainda não há modelo para {motorista}.")
-
-    arq = st.file_uploader("Enviar novo modelo (PDF)", type=["pdf"],
-                           key=f"modelo_arq_{motorista}_{ss['modelo_up_n']}")
-    if arq is not None:
-        pdf = arq.getvalue()
-        try:
-            pdf_fill.verificar_modelo(motorista, pdf)
-            amostra = amostra_contrato(motorista, PLANO_PARCELADO)
-            previa, av = pdf_fill.preencher(motorista, amostra, debug=True, pdf_modelo=pdf)
-        except pdf_fill.ModeloIncompativel as e:
-            st.error(f"Este PDF não pode ser usado: {e}")
-        else:
-            st.success("PDF compatível. A prévia abaixo usa dados fictícios, com as caixas dos campos.")
-            for a in av:
-                st.warning(a)
-            with st.expander("Pré-visualizar", expanded=True):
-                for img in pdf_fill.paginas_como_imagens(previa):
-                    st.image(img, width=700)
-            if st.button(f"Salvar como modelo de {motorista}", type="primary"):
-                gravou = db.salvar_modelo(motorista, pdf, arq.name)
-                ss["modelo_up_n"] += 1
-                ss["modelo_msg"] = (f"Modelo de {motorista} atualizado." if gravou
-                                    else "Este PDF já é o modelo atual; nada mudou.")
-                st.rerun()
-
-    if len(versoes) > 1:
-        st.subheader("Versões anteriores")
-        st.caption(f"Ficam guardadas as últimas {db.MAX_VERSOES_MODELO} versões de cada motorista.")
-        tabela([{"Versão": v["id"], "Arquivo": v["arquivo_nome"] or "",
-                 "Enviado em": datetime.fromisoformat(v["criado_em"]).strftime("%d/%m/%Y %H:%M"),
-                 "Tamanho (KB)": round(v["tamanho"] / 1024)} for v in versoes], len(versoes))
-        antigas = [v["id"] for v in versoes[1:]]
-        escolhida = st.selectbox("Versão", antigas, key=f"modelo_ver_{motorista}")
-        c1, c2, _ = st.columns([1, 1, 3])
-        c1.download_button("Baixar esta versão", db.obter_modelo(motorista, escolhida) or b"",
-                           file_name=f"modelo_{slug(motorista)}_v{escolhida}.pdf",
-                           mime="application/pdf")
-        if c2.button("Restaurar esta versão"):
-            nome = next(v["arquivo_nome"] for v in versoes if v["id"] == escolhida)
-            db.salvar_modelo(motorista, db.obter_modelo(motorista, escolhida), nome)
-            ss["modelo_msg"] = f"Versão {escolhida} restaurada como modelo de {motorista}."
+    motorista = st.radio("Motorista", list(config.MOTORISTAS), horizontal=True, key="mot_sel")
+    atual = db.obter_motorista(motorista)
+    with st.form(f"form_mot_{motorista}"):
+        nome = st.text_input("Nome completo (como no contrato)", value=atual["nome"])
+        cnpj = st.text_input("CNPJ", value=atual["cnpj"])
+        fone = st.text_input("Telefone (sem o DDD 41, que já está no texto)", value=atual["telefone"])
+        pix = st.text_input("Chave PIX", value=atual["pix_chave"])
+        titular = st.text_input("PIX em nome de", value=atual["pix_titular"])
+        if st.form_submit_button("Salvar", type="primary"):
+            db.salvar_motorista(motorista, {"nome": nome, "cnpj": cnpj, "telefone": fone,
+                                            "pix_chave": pix, "pix_titular": titular})
+            ss["mot_msg"] = f"Dados de {motorista} salvos."
             st.rerun()
+
+    st.subheader("Exemplo")
+    plano = st.radio("Plano do exemplo", [PLANO_PARCELADO, PLANO_UNICO], horizontal=True,
+                     key="plano_exemplo",
+                     format_func=lambda x: "Parcelado" if x == PLANO_PARCELADO else "Parcela única")
+    try:
+        pdf, av = gerar_contrato(amostra_contrato(motorista, plano))
+    except contrato_pdf.ErroModelo as e:
+        st.error(str(e))
+        return
+    mostrar_pdf({"pdf": pdf, "avisos": av, "nome": f"exemplo_{slug(motorista)}.pdf"})
+    em_branco, _ = contrato_pdf.gerar({}, {}, em_branco=True)
+    st.download_button("Baixar contrato em branco (para preencher à mão)", em_branco,
+                       file_name="contrato_em_branco.pdf", mime="application/pdf")
 
 
 # --------------------------------------------------------------------- main
 inicializar_estado()
 with st.sidebar:
-    st.radio("Menu", ["Novo contrato", "Consulta", "Pagamentos", "Modelos", "Teste de posicionamento"], key="pagina")
+    st.radio("Menu", ["Novo contrato", "Consulta", "Pagamentos", "Motoristas"], key="pagina")
     st.caption(f"Usuário: {USUARIO}")
     st.button("Sair", on_click=auth.sair)
     if st.session_state["editando_id"]:
         st.info(f"Editando contrato #{st.session_state['editando_id']}")
 
 {"Novo contrato": pagina_novo, "Consulta": pagina_consulta, "Pagamentos": pagina_pagamentos,
- "Modelos": pagina_modelos, "Teste de posicionamento": pagina_teste}[st.session_state["pagina"]]()
+ "Motoristas": pagina_motoristas}[st.session_state["pagina"]]()
