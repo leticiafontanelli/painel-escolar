@@ -137,7 +137,7 @@ def _marcacao(texto: str, vals: dict, so_branco: bool = False) -> str:
         elif negrito or nome in NAO_NEGRITO:
             saida.append(escape(val))
         else:
-            saida.append(f"<b>{escape(val)}</b>")
+            saida.append(f'<font color="{config.COR_DADOS_HEX}"><b>{escape(val)}</b></font>')
     saida.append(escape(texto[pos:]))
     if negrito:
         saida.append("</b>")
@@ -276,6 +276,9 @@ def gerar(dados: dict, motorista: dict, em_branco: bool = False,
             while stringWidth(titulo, config.FONTE_NEGRITO, estilo.fontSize) > largura and estilo.fontSize > 9:
                 estilo = ParagraphStyle("t", parent=estilo, fontSize=estilo.fontSize - 0.5)
             fluxo.append(Paragraph(_marcacao(titulo, vals), estilo))
+        elif linha.startswith("!! "):      # paragrafo em destaque (negrito e azul)
+            fluxo.append(Paragraph(f'<font color="{config.COR_DADOS_HEX}"><b>'
+                                   f'{_marcacao(linha[3:], vals)}</b></font>', est["base"]))
         elif linha.startswith(">> "):
             fluxo.append(Paragraph(_marcacao(linha[3:], vals), est["direita"]))
         elif linha.startswith("☐"):

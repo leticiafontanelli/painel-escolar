@@ -39,6 +39,7 @@ FONTE_NEGRITO = "Helvetica-Bold"
 FONTE_TAMANHO = 10.0
 ENTRELINHA = 13.0
 COR_TEXTO = (0.12, 0.14, 0.19)  # mesmo tom do modelo em Word (1e2330)
+COR_DADOS_HEX = "#1F4E8C"            # azul discreto dos dados preenchidos (negrito)
 MARGENS_MM = {"esq": 22, "dir": 22, "topo": 16, "base": 20}
 
 # Campos escritos em maiusculas no PDF (o banco guarda como foi digitado)

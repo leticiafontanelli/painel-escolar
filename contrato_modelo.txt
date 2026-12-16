@@ -1,5 +1,6 @@
 %% Texto do contrato. O PDF e gerado a partir deste arquivo (contrato_pdf.py).
 %% Linhas que comecam com %% sao comentarios. Cada linha e um paragrafo (justificado).
+%%   !! paragrafo em destaque (negrito e azul)
 %%   # titulo (centralizado)     ## titulo de clausula     >> linha alinhada a direita
 %%   **negrito**                 {variavel} = dado do contrato; vazio vira uma linha ______
 %%   {?variavel} no inicio da linha = a linha so aparece se a variavel estiver preenchida
@@ -13,6 +14,7 @@
 %%   unica_ate, dia_assinatura, mes_assinatura, ano_assinatura
 # CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE TRANSPORTE ESCOLAR
 Pelo presente instrumento particular, de um lado **{contratado_nome}**, inscrito no CNPJ sob o nº {contratado_cnpj}, telefone (41) {contratado_telefone}, doravante denominado **CONTRATADO**; e de outro lado **{contratante_nome}**, inscrito no CPF sob o nº {contratante_cpf}, residente na {logradouro}, bairro {bairro}, cidade {cidade}, telefone/celular {telefones}, na qualidade de responsável legal pelo ALUNO identificado na Cláusula 1ª, doravante denominado **CONTRATANTE**, têm entre si justo e acordado o que segue.
+OBS: {obs}
 ## Cláusula 1ª – Do serviço e do aluno
 1.1. O CONTRATADO prestará ao CONTRATANTE o serviço de transporte escolar do(s) aluno(s) abaixo identificado(s) (ALUNO), de segunda a sexta-feira, nos dias letivos do ano de {ano_letivo}, entre o local de embarque e a escola.
 ALUNO: {aluno1_nome} Data de nascimento: {aluno1_nasc}
@@ -20,13 +22,13 @@ ALUNO: {aluno1_nome} Data de nascimento: {aluno1_nasc}
 Colégio: {colegio} Turno: {turno} Série: {serie}
 1.2. O serviço não inclui transporte para atividades extracurriculares fora do horário de aula, como reforço escolar, nem, no Ensino Médio, o retorno nos dias de itinerário formativo da nova grade curricular, salvo acordo prévio por escrito pelas partes.
 ## Cláusula 2ª – Dos horários e endereços
-2.1. O ALUNO será apanhado e entregue no local abaixo, definido no ato da assinatura, que pode ser diferente do endereço residencial do CONTRATANTE. Quando o local de embarque ou de desembarque for outro em determinados dias da semana, ou houver outra particularidade do trajeto, o ajuste será registrado no campo OBS da Cláusula 2ª, que integra este contrato, ou acordado por escrito, inclusive por mensagem de aplicativo. 
+2.1. O ALUNO será apanhado e entregue no local abaixo, definido no ato da assinatura, que pode ser diferente do endereço residencial do CONTRATANTE. Quando o local de embarque ou de desembarque for outro em determinados dias da semana, ou houver outra particularidade do trajeto, o ajuste será registrado no campo OBS do início deste contrato, que integra este contrato, ou acordado por escrito, inclusive por mensagem de aplicativo.
 Local principal: {local_embarque}.
-2.2. O ALUNO deverá estar no local de embarque pelo menos 5 (cinco) minutos antes do horário combinado. Caso o condutor chegue ao endereço e o aluno não esteja, o veículo seguirá o itinerário e o ALUNO perderá a condução daquele trajeto, sem direito a desconto ou abatimento.
+!! 2.2. O ALUNO deverá estar no local de embarque pelo menos 5 (cinco) minutos antes do horário combinado. Caso o condutor chegue ao endereço e o aluno não esteja, o veículo seguirá o itinerário e o ALUNO perderá a condução daquele trajeto, sem direito a desconto ou abatimento.
 2.3. Havendo alteração do horário de aula, o CONTRATANTE deverá comunicá-la ao CONTRATADO com a maior antecedência possível, para readequação do itinerário.
 2.4. O CONTRATANTE deverá avisar o condutor, pelo telefone especificado no início deste contrato, quando buscar ou levar o ALUNO pessoalmente, ou quando este não puder ir à escola.
 2.5. Se, na volta, não houver no local o CONTRATANTE ou a pessoa por ele indicada para receber o ALUNO, o condutor tentará contato com o CONTRATANTE e aguardará por tempo razoável. Persistindo a ausência, adotará a providência que melhor preserve a segurança do ALUNO, comunicando imediatamente o CONTRATANTE.
-OBS: {obs}
+
 ## Cláusula 3ª – Do calendário escolar
 3.1. O serviço será prestado nos dias letivos previstos no calendário oficial da escola, que o CONTRATANTE se compromete a informar ao CONTRATADO no início do ano letivo e sempre que houver alteração.
 3.2. Não haverá prestação de serviço, nem desconto ou devolução de valores, em feriados, recessos, dias sem aula e demais dias não letivos previstos no calendário, bem como nos dias em que o ALUNO faltar por doença, pois o valor anual foi calculado considerando o calendário e diluído em parcelas.
@@ -37,8 +39,8 @@ OBS: {obs}
 ☐(plano=unica) Parcela única de R$ {valor_unica}, com desconto de 5% sobre o valor anual, a ser paga até {unica_ate}.
 ☐(plano=parcelado) {n_parcelas} parcelas mensais e iguais de R$ {valor_parcela}.
 4.3. As parcelas vencem no dia {vencimento_dia} de cada mês. O pagamento será feito por PIX, chave {pix_chave}, em nome de {pix_titular}.
-4.4. O CONTRATANTE que pagar cada parcela mensal até a data de vencimento terá bonificação de R$ 25,00 (vinte e cinco reais), descontada do valor da parcela indicado no item 4.2. Após o vencimento, é devido o valor integral da parcela, sem a bonificação.
-4.5. O pagamento após o vencimento sujeita o CONTRATANTE a multa de 2% sobre o valor da parcela, juros de 1% ao mês e correção monetária pelo índice IPCA.
+!! 4.4. O CONTRATANTE que pagar cada parcela mensal até a data de vencimento terá bonificação de R$ 25,00 (vinte e cinco reais), descontada do valor da parcela indicado no item 4.2. Após o vencimento, é devido o valor integral da parcela, sem a bonificação.
+!! 4.5. O pagamento após o vencimento sujeita o CONTRATANTE a multa de 2% sobre o valor da parcela, juros de 1% ao mês e correção monetária pelo índice IPCA.
 4.6. Havendo atraso superior a 10 (dez) dias, o CONTRATADO poderá suspender o serviço até a regularização, mediante aviso prévio por escrito, inclusive por mensagem de aplicativo, com antecedência mínima de 48 (quarenta e oito) horas. Regularizada a parcela, o serviço será retomado, sem desconto ou abatimento pelos dias não utilizados no período de suspensão, e permanecem devidas as parcelas vencidas.
 4.7. O valor é fixo durante o ano letivo e será reajustado a cada novo ano letivo pela variação acumulada do índice IPCA nos 12 meses anteriores, com comunicação ao CONTRATANTE com antecedência mínima de 30 (trinta) dias.
 4.8. Se o preço do combustível acumular, durante o ano letivo, aumento superior a 15% em relação ao preço vigente na assinatura, o CONTRATADO poderá reajustar o valor, mediante demonstração do aumento e aviso prévio de 30 (trinta) dias.
@@ -51,7 +53,7 @@ OBS: {obs}
 ## Cláusula 6ª – Dos imprevistos
 6.1. Na ocorrência de imprevistos, como defeito ou manutenção do veículo, doença do condutor, acidente de trânsito, interdição de vias ou condições climáticas adversas, o CONTRATADO comunicará o CONTRATANTE o quanto antes e, sempre que possível, providenciará veículo ou condutor substituto, ou outra alternativa para o transporte do ALUNO.
 ## Cláusula 7ª – Da proteção de dados pessoais (LGPD)
-7.1. O CONTRATADO tratará dados pessoais do CONTRATANTE e do ALUNO, que é menor de idade (nome, data de nascimento, endereço, telefones, escola, série, turno e informações do campo OBS da Cláusula 2ª), somente para prestar o serviço, garantir a segurança do ALUNO, comunicar-se com o CONTRATANTE, cobrar e cumprir obrigações legais.
+7.1. O CONTRATADO tratará dados pessoais do CONTRATANTE e do ALUNO, que é menor de idade (nome, data de nascimento, endereço, telefones, escola, série, turno e informações do campo OBS do início do presente contrato), somente para prestar o serviço, garantir a segurança do ALUNO, comunicar-se com o CONTRATANTE, cobrar e cumprir obrigações legais.
 7.2. O CONTRATANTE, como responsável legal, consente de forma específica e destacada com o tratamento dos dados do ALUNO para essas finalidades, no melhor interesse do menor, nos termos do art. 14 da Lei nº 13.709/2018 (LGPD).
 7.3. Os dados não serão compartilhados com terceiros, salvo quando necessário à execução do contrato (como a escola ou o atendimento de emergência) ou por obrigação legal, e serão eliminados ao fim dos prazos legais. O CONTRATANTE pode, a qualquer tempo, solicitar acesso, correção ou eliminação dos dados e revogar o consentimento, ciente de que isso pode inviabilizar a continuidade do serviço.
 ## Cláusula 8ª – Da desistência e da rescisão
